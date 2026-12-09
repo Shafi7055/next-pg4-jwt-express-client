@@ -1,0 +1,26 @@
+body {
+  margin: 0;
+  padding: 24px;
+  font-family: Arial, sans-serif;
+}
+
+main {
+  max-width: 700px;
+  margin: 0 auto;
+}
+
+a {
+  color: blue;
+}
+
+li {
+  margin: 16px 0;
+}
+
+input {
+  margin-top: 4px;
+}
+
+button {
+  cursor: pointer;
+}
