@@ -3,15 +3,20 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
+import { clearAuthToken, getAuthToken } from "../lib/auth.js";
+
 const apiUrl = "http://localhost:8001/api/events";
 
 export default function EventsPage() {
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   // কম্পোনেন্টটি মাউন্ট হওয়ার পর একবারই ইভেন্টগুলো লোড হবে, কারণ dependency array খালি ([])
   useEffect(() => {
+    setIsAuthenticated(Boolean(getAuthToken()));
+
     async function loadEvents() {
       try {
         const response = await fetch(apiUrl);
@@ -34,20 +39,29 @@ export default function EventsPage() {
   }, []);
 
   async function deleteEvent(id) {
-
-    // window.confirm() হলো ব্রাউজারের একটি বিল্ট-ইন JavaScript ফাংশন, যা স্ক্রিনে একটি 
-    // পপ-আপ ডায়ালগ বক্স দেখায় এবং ইউজারের কাছ থেকে "হ্যাঁ" (OK) অথবা 
-    // "না" (Cancel) সম্মতি নেয়।
     if (!window.confirm("Delete this event?")) {
       return;
     }
 
+    const token = getAuthToken();
+    if (!token) {
+      setError("Sign in to manage events.");
+      return;
+    }
+
     try {
-      const response = await fetch(`${apiUrl}/${id}`
-        , { method: "DELETE" }
-      );
+      const response = await fetch(`${apiUrl}/${id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
 
       if (!response.ok) {
+        if (response.status === 401) {
+          clearAuthToken();
+          setIsAuthenticated(false);
+          setError("Your session expired. Sign in again to manage events.");
+          return;
+        }
         throw new Error("Could not delete event");
       }
 
@@ -60,14 +74,31 @@ export default function EventsPage() {
     }
   }
 
+  function signOut() {
+    clearAuthToken();
+    setIsAuthenticated(false);
+    setError("");
+  }
+
   return (
     <main>
       <h1>Events</h1>
-      <p>
+      <nav aria-label="Event navigation">
         <Link href="/events/new">Create an event</Link>
-      </p>
+        {" · "}
+        {isAuthenticated ? (
+          <button type="button" onClick={signOut}>Sign out</button>
+        ) : (
+          <Link href="/auth">Sign in</Link>
+        )}
+      </nav>
       {loading && <p>Loading events...</p>}
-      {error && <p>{error}</p>}
+      {error && (
+        <p role="alert">
+          {error}{" "}
+          {!isAuthenticated && <Link href="/auth">Sign in</Link>}
+        </p>
+      )}
 
       <ul>
         {events.map((event) => (

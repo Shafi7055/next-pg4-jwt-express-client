@@ -4,6 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import { clearAuthToken, getAuthToken } from "../../lib/auth.js";
+
 const apiUrl = "http://localhost:8001/api/events";
 
 export default function NewEventPage() {
@@ -36,6 +38,12 @@ export default function NewEventPage() {
   async function createEvent(event) {
     event.preventDefault();
 
+    const token = getAuthToken();
+    if (!token) {
+      router.push("/auth");
+      return;
+    }
+
     try {
       const response = await fetch(apiUrl, {
         method: "POST",
@@ -47,7 +55,10 @@ export default function NewEventPage() {
         //   'Accept': 'application/json',                // সার্ভার থেকেও JSON উত্তর আশা করছি
         //   'Authorization': `Bearer ${userToken}`,      // ইউজারের পরিচয় ও অনুমতি যাচাইয়ের টোকেন
         // },
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         // ----body: JSON.stringify(form) কীভাবে কাজ করে?
         // যখন আপনি ফর্ম সাবমিট করেন, তখন fetch() রিকোয়েস্টটি ফ্রন্টএন্ড (ব্রাউজার) থেকে Backend Server-এর উদ্দেশ্যে যায়:
         // - body: POST রিকোয়েস্টের মাধ্যমে Backend Server-কে যে মূল ডেটাটুকু দিতে চান,
@@ -62,11 +73,15 @@ export default function NewEventPage() {
         body: JSON.stringify(form),
       });
 
-      console.log("Response:", response);
-      // fetch() নেটওয়ার্ক serverলেভেলে পৌঁছাতে পারলে 404 বা 500 স্ট্যাটাস কোডেও
+      // fetch() নেটওয়ার্ক server লেভেলে পৌঁছাতে পারলে 404 বা 500 স্ট্যাটাস কোডেও
       // Promise resolve করে।
       //  তাই res.ok চেক করা জরুরি:
       if (!response.ok) {
+        if (response.status === 401) {
+          clearAuthToken();
+          setError("Your session expired. Sign in again to create events.");
+          return;
+        }
         throw new Error("Could not create event");
       }
 
@@ -143,7 +158,12 @@ export default function NewEventPage() {
             />
           </label>
         </p>
-        {error && <p>{error}</p>}
+        {error && (
+          <p role="alert">
+            {error}{" "}
+            {error.includes("session expired") && <Link href="/auth">Sign in</Link>}
+          </p>
+        )}
         <button type="submit">Create event</button>
       </form>
 

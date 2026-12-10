@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 
+import { clearAuthToken, getAuthToken } from '../../../lib/auth.js';
+
 const apiUrl = 'http://localhost:8001/api/events';
 
 export default function EditEventPage() {
@@ -18,6 +20,7 @@ export default function EditEventPage() {
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [authRequired, setAuthRequired] = useState(false);
 
   useEffect(() => {
     async function loadEvent() {
@@ -50,14 +53,29 @@ export default function EditEventPage() {
   async function updateEvent(event) {
     event.preventDefault();
 
+    const token = getAuthToken();
+    if (!token) {
+      router.push('/auth');
+      return;
+    }
+
     try {
       const response = await fetch(`${apiUrl}/${id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify(form),
       });
 
       if (!response.ok) {
+        if (response.status === 401) {
+          clearAuthToken();
+          setAuthRequired(true);
+          setError('Your session expired. Sign in again to update events.');
+          return;
+        }
         throw new Error('Could not update event');
       }
 
@@ -75,7 +93,9 @@ export default function EditEventPage() {
     <main>
       <h1>Edit event</h1>
       {error ? (
-        <p>{error}</p>
+        <p role="alert">
+          {error} {authRequired && <Link href="/auth">Sign in</Link>}
+        </p>
       ) : (
         <form onSubmit={updateEvent}>
           <p>
